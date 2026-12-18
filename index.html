@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#7c3aed" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Lanzador Web" />
+  <title>Lanzador Web — Miniapp Android</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ec4899'/%3E%3Cstop offset='50%25' stop-color='%238b5cf6'/%3E%3Cstop offset='100%25' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Ccircle cx='28' cy='28' r='11' fill='none' stroke='white' stroke-width='5'/%3E%3Cline x1='36' y1='36' x2='46' y2='46' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(236, 72, 153, 0.28), transparent 40%),
+        radial-gradient(circle at 90% 15%, rgba(6, 182, 212, 0.28), transparent 42%),
+        radial-gradient(circle at 50% 95%, rgba(245, 158, 11, 0.24), transparent 45%),
+        linear-gradient(135deg, #fdf2f8 0%, #ede9fe 48%, #ecfeff 100%);
+      color: #1e1b4b;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 12px 32px rgba(76, 29, 149, 0.12);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .engine-chip {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+    .engine-chip:active { transform: scale(0.95); }
+    .shortcut-tile {
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .shortcut-tile:hover { transform: translateY(-2px); }
+    .shortcut-tile:active { transform: scale(0.96); }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeSlideUp 0.22s ease-out both; }
+  </style>
+</head>
+<body class="px-3 py-4 sm:py-6 flex flex-col items-center">
+  <main class="w-full max-w-lg flex flex-col gap-4 pb-8">
+
+    <!-- Header -->
+    <header class="glass-card rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center shadow-lg text-white"
+             style="background: linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4);">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="M20 20l-4-4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight truncate bg-gradient-to-r from-fuchsia-600 via-violet-600 to-cyan-600 bg-clip-text text-transparent">
+            Lanzador Web
+          </h1>
+          <p class="text-xs sm:text-sm text-indigo-900/65 font-medium truncate">
+            URL rápida y buscadores en un toque
+          </p>
+        </div>
+      </div>
+      <div id="clockBadge" class="px-3 py-1.5 rounded-full text-xs font-bold text-white shadow-sm shrink-0"
+           style="background: linear-gradient(135deg, #f97316, #ec4899);">
+        --:--
+      </div>
+    </header>
+
+    <!-- Main Search & URL Bar Card -->
+    <section class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5">
+      <form id="launchForm" class="flex flex-col gap-3" autocomplete="off">
+        <label for="omnibox" class="sr-only">Escribe una URL o búsqueda</label>
+        <div class="relative flex items-center bg-white rounded-2xl border-2 border-violet-200 focus-within:border-fuchsia-500 focus-within:ring-4 focus-within:ring-fuchsia-200/60 transition shadow-inner px-3 py-2.5 gap-2">
+          <span id="modeIcon" class="w-8 h-8 rounded-xl flex items-center justify-center text-white shrink-0 transition"
+                style="background: linear-gradient(135deg, #6366f1, #8b5cf6);" title="Modo búsqueda">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <circle cx="11" cy="11" r="7" />
+              <path stroke-linecap="round" d="M20 20l-4-4" />
+            </svg>
+          </span>
+
+          <input
+            id="omnibox"
+            type="text"
+            inputmode="url"
+            placeholder="Escribe una URL o busca algo..."
+            class="flex-1 min-w-0 bg-transparent outline-none text-sm sm:text-base font-medium text-indigo-950 placeholder:text-indigo-400"
+          />
+
+          <button type="button" id="clearBtn" class="hidden p-1.5 rounded-xl text-indigo-400 hover:text-fuchsia-600 hover:bg-fuchsia-50 transition" aria-label="Limpiar">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+
+          <button type="button" id="pasteBtn" class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-violet-700 bg-violet-100 hover:bg-violet-200 active:scale-95 transition shrink-0" title="Pegar del portapapeles">
+            Pegar
+          </button>
+        </div>
+
+        <!-- Mode Indicator + Action Row -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="modeBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 truncate">
+              Buscar en Google
+            </span>
+          </div>
+          <button type="submit"
+                  class="px-5 py-2.5 rounded-2xl text-sm font-bold text-white shadow-lg hover:brightness-105 active:scale-95 transition flex items-center gap-2 shrink-0"
+                  style="background: linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4);">
+            <span id="submitLabel">Ir</span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+        </div>
+      </form>
+
+      <!-- Search Engines Selector -->
+      <div class="flex flex-col gap-2 pt-1">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-900/60">Buscador activo</span>
+          <button type="button" id="addEngineToggle" class="text-xs font-bold text-fuchsia-600 hover:text-fuchsia-700 transition">
+            + Personalizar
+          </button>
+        </div>
+        <div id="enginesContainer" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Custom Engine Drawer -->
+      <div id="customEngineBox" class="hidden pt-2 border-t border-violet-100 flex-col gap-2 animate-in">
+        <p class="text-xs text-indigo-900/70 font-medium">
+          Agrega un buscador usando <code class="px-1 py-0.5 rounded bg-violet-100 text-violet-800">%s</code> donde irá tu búsqueda.
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="customEngineName" type="text" placeholder="Nombre (ej. Maps)" class="px-3 py-2 rounded-xl border border-violet-200 bg-white text-sm outline-none focus:border-fuchsia-500" />
+          <input id="customEngineUrl" type="text" placeholder="https://ejemplo.com/search?q=%s" class="px-3 py-2 rounded-xl border border-violet-200 bg-white text-sm outline-none focus:border-fuchsia-500" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancelEngineBtn" class="px-3 py-1.5 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition">
+            Cancelar
+          </button>
+          <button type="button" id="saveEngineBtn" class="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-fuchsia-500 to-violet-600 shadow-sm hover:brightness-105 transition">
+            Guardar buscador
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ready Link Banner (appears when launching) -->
+    <section id="launchBanner" class="hidden glass-card rounded-2xl p-3.5 border-l-4 border-fuchsia-500 animate-in">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-fuchsia-600">Enlace listo para abrir</p>
+          <p id="launchBannerText" class="text-xs sm:text-sm font-semibold text-indigo-950 truncate"></p>
+        </div>
+        <a id="launchBannerLink" href="#" target="_blank" rel="noopener noreferrer"
+           class="px-3.5 py-2 rounded-xl text-xs font-bold text-white shrink-0 shadow-sm hover:brightness-105 transition"
+           style="background: linear-gradient(135deg, #10b981, #06b6d4);">
+          Abrir ↗
+        </a>
+      </div>
+    </section>
+
+    <!-- Quick Shortcuts Grid -->
+    <section class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-indigo-950 flex items-center gap-1.5">
+          <span>⚡</span> Accesos rápidos
+        </h2>
+        <button type="button" id="addShortcutToggle" class="px-2.5 py-1 rounded-full text-xs font-bold text-white shadow-sm hover:brightness-105 active:scale-95 transition"
+                style="background: linear-gradient(135deg, #f59e0b, #ec4899);">
+          + Agregar
+        </button>
+      </div>
+
+      <!-- Add Shortcut Form -->
+      <div id="addShortcutBox" class="hidden flex-col gap-2 pb-3 border-b border-violet-100 animate-in">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="shortcutName" type="text" placeholder="Nombre (ej. Noticias)" class="px-3 py-2 rounded-xl border border-amber-200 bg-white text-sm outline-none focus:border-amber-500" />
+          <input id="shortcutUrl" type="text" placeholder="https://ejemplo.com" class="px-3 py-2 rounded-xl border border-amber-200 bg-white text-sm outline-none focus:border-amber-500" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancelShortcutBtn" class="px-3 py-1.5 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition">
+            Cancelar
+          </button>
+          <button type="button" id="saveShortcutBtn" class="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-amber-500 to-pink-500 shadow-sm hover:brightness-105 transition">
+            Guardar acceso
+          </button>
+        </div>
+      </div>
+
+      <div id="shortcutsGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5"></div>
+    </section>
+
+    <!-- Recent History -->
+    <section class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-indigo-950 flex items-center gap-1.5">
+          <span>🕒</span> Recientes
+        </h2>
+        <button type="button" id="clearHistoryBtn" class="hidden text-xs font-bold text-rose-600 hover:text-rose-700 transition">
+          Limpiar todo
+        </button>
+      </div>
+      <div id="historyList" class="flex flex-col gap-2"></div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-2xl text-xs font-bold text-white shadow-xl pointer-events-none opacity-0 transition-all duration-200 z-50"
+       style="background: linear-gradient(135deg, #4f46e5, #9333ea);">
+  </div>
+
+  <script>
+    const STORAGE_KEYS = {
+      engine: 'lanzador_engine_id_v1',
+      engines: 'lanzador_engines_v1',
+      shortcuts: 'lanzador_shortcuts_v1',
+      history: 'lanzador_history_v1'
+    };
+
+    const DEFAULT_ENGINES = [
+      { id: 'google', name: 'Google', emoji: '🔎', template: 'https://www.google.com/search?q=%s', gradient: 'linear-gradient(135deg, #3b82f6, #10b981)', custom: false },
+      { id: 'ddg', name: 'DuckDuckGo', emoji: '🦆', template: 'https://duckduckgo.com/?q=%s', gradient: 'linear-gradient(135deg, #f97316, #ef4444)', custom: false },
+      { id: 'youtube', name: 'YouTube', emoji: '▶️', template: 'https://www.youtube.com/results?search_query=%s', gradient: 'linear-gradient(135deg, #ef4444, #ec4899)', custom: false },
+      { id: 'wikipedia', name: 'Wikipedia', emoji: '📚', template: 'https://es.wikipedia.org/w/index.php?search=%s', gradient: 'linear-gradient(135deg, #6366f1, #8b5cf6)', custom: false },
+      { id: 'bing', name: 'Bing', emoji: '🧭', template: 'https://www.bing.com/search?q=%s', gradient: 'linear-gradient(135deg, #06b6d4, #2563eb)', custom: false },
+      { id: 'maps', name: 'Maps', emoji: '📍', template: 'https://www.google.com/maps/search/%s', gradient: 'linear-gradient(135deg, #10b981, #0ea5e9)', custom: false }
+    ];
+
+    const DEFAULT_SHORTCUTS = [
+      { id: 'sc-google', name: 'Google', url: 'https://www.google.com', emoji: '🌐', gradient: 'linear-gradient(135deg, #3b82f6, #06b6d4)', custom: false },
+      { id: 'sc-yt', name: 'YouTube', url: 'https://www.youtube.com', emoji: '📺', gradient: 'linear-gradient(135deg, #ef4444, #f97316)', custom: false },
+      { id: 'sc-wiki', name: 'Wikipedia', url: 'https://es.wikipedia.org', emoji: '📖', gradient: 'linear-gradient(135deg, #6366f1, #a855f7)', custom: false },
+      { id: 'sc-trans', name: 'Traductor', url: 'https://translate.google.com', emoji: '🗣️', gradient: 'linear-gradient(135deg, #0ea5e9, #10b981)', custom: false }
+    ];
+
+    const SHORTCUT_GRADIENTS = [
+      'linear-gradient(135deg, #ec4899, #8b5cf6)',
+      'linear-gradient(135deg, #f59e0b, #ef4444)',
+      'linear-gradient(135deg, #10b981, #06b6d4)',
+      'linear-gradient(135deg, #6366f1, #ec4899)',
+      'linear-gradient(135deg, #f97316, #eab308)',
+      'linear-gradient(135deg, #06b6d4, #8b5cf6)'
+    ];
+
+    function readStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function writeStorage(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        // Ignore storage errors in restricted previews
+      }
+    }
+
+    let state = {
+      engines: readStorage(STORAGE_KEYS.engines, DEFAULT_ENGINES),
+      selectedEngineId: readStorage(STORAGE_KEYS.engine, 'google'),
+      shortcuts: readStorage(STORAGE_KEYS.shortcuts, DEFAULT_SHORTCUTS),
+      history: readStorage(STORAGE_KEYS.history, [])
+    };
+
+    if (!Array.isArray(state.engines) || state.engines.length === 0) state.engines = DEFAULT_ENGINES.slice();
+    if (!state.engines.some(e => e.id === state.selectedEngineId)) state.selectedEngineId = state.engines[0].id;
+    if (!Array.isArray(state.shortcuts)) state.shortcuts = DEFAULT_SHORTCUTS.slice();
+    if (!Array.isArray(state.history)) state.history = [];
+
+    const omnibox = document.getElementById('omnibox');
+    const clearBtn = document.getElementById('clearBtn');
+    const pasteBtn = document.getElementById('pasteBtn');
+    const modeIcon = document.getElementById('modeIcon');
+    const modeBadge = document.getElementById('modeBadge');
+    const submitLabel = document.getElementById('submitLabel');
+    const launchForm = document.getElementById('launchForm');
+    const enginesContainer = document.getElementById('enginesContainer');
+    const addEngineToggle = document.getElementById('addEngineToggle');
+    const customEngineBox = document.getElementById('customEngineBox');
+    const customEngineName = document.getElementById('customEngineName');
+    const customEngineUrl = document.getElementById('customEngineUrl');
+    const cancelEngineBtn = document.getElementById('cancelEngineBtn');
+    const saveEngineBtn = document.getElementById('saveEngineBtn');
+    const launchBanner = document.getElementById('launchBanner');
+    const launchBannerText = document.getElementById('launchBannerText');
+    const launchBannerLink = document.getElementById('launchBannerLink');
+    const shortcutsGrid = document.getElementById('shortcutsGrid');
+    const addShortcutToggle = document.getElementById('addShortcutToggle');
+    const addShortcutBox = document.getElementById('addShortcutBox');
+    const shortcutName = document.getElementById('shortcutName');
+    const shortcutUrl = document.getElementById('shortcutUrl');
+    const cancelShortcutBtn = document.getElementById('cancelShortcutBtn');
+    const saveShortcutBtn = document.getElementById('saveShortcutBtn');
+    const historyList = document.getElementById('historyList');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+    const toast = document.getElementById('toast');
+    const clockBadge = document.getElementById('clockBadge');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      clockBadge.textContent = hh + ':' + mm;
+    }
+
+    function getSelectedEngine() {
+      return state.engines.find(e => e.id === state.selectedEngineId) || state.engines[0];
+    }
+
+    function looksLikeUrl(input) {
+      const trimmed = input.trim();
+      if (!trimmed || /\s/.test(trimmed)) return false;
+      if (/^https?:\/\//i.test(trimmed)) return true;
+      return /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/.*)?$/i.test(trimmed);
+    }
+
+    function normalizeUrl(input) {
+      const trimmed = input.trim();
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return 'https://' + trimmed;
+    }
+
+    function buildTarget(input) {
+      const trimmed = input.trim();
+      if (looksLikeUrl(trimmed)) {
+        const url = normalizeUrl(trimmed);
+        return { url, type: 'url', label: url.replace(/^https?:\/\//i, ''), engineName: 'URL directa' };
+      }
+      const engine = getSelectedEngine();
+      const url = engine.template.replace('%s', encodeURIComponent(trimmed));
+      return { url, type: 'search', label: trimmed, engineName: engine.name };
+    }
+
+    function updateModeUI() {
+      const val = omnibox.value.trim();
+      clearBtn.classList.toggle('hidden', val.length === 0);
+      if (looksLikeUrl(val)) {
+        modeIcon.style.background = 'linear-gradient(135deg, #10b981, #06b6d4)';
+        modeIcon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18z"/><path stroke-linecap="round" stroke-linejoin="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>';
+        modeBadge.textContent = 'Abrir URL directa';
+        modeBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 truncate';
+        submitLabel.textContent = 'Abrir';
+      } else {
+        const engine = getSelectedEngine();
+        modeIcon.style.background = engine.gradient;
+        modeIcon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-4-4"/></svg>';
+        modeBadge.textContent = 'Buscar en ' + engine.name;
+        modeBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 truncate';
+        submitLabel.textContent = 'Buscar';
+      }
+    }
+
+    function openTarget(target, recordInHistory = true) {
+      if (recordInHistory) {
+        const entry = {
+          id: 'h-' + Date.now(),
+          label: target.label,
+          url: target.url,
+          type: target.type,
+          engineName: target.engineName,
+          time: new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
+        };
+        state.history = [entry, ...state.history.filter(h => h.url !== target.url)].slice(0, 8);
+        writeStorage(STORAGE_KEYS.history, state.history);
+        renderHistory();
+      }
+
+      launchBannerText.textContent = target.url;
+      launchBannerLink.href = target.url;
+      launchBanner.classList.remove('hidden');
+
+      const opened = window.open(target.url, '_blank', 'noopener,noreferrer');
+      if (opened) {
+        showToast('Abriendo ' + target.engineName + '…');
+      } else {
+        showToast('Toca "Abrir ↗" para lanzar el enlace');
+      }
+    }
+
+    function renderEngines() {
+      enginesContainer.innerHTML = '';
+      state.engines.forEach(engine => {
+        const isSelected = engine.id === state.selectedEngineId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'engine-chip inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold border-2 ' +
+          (isSelected
+            ? 'text-white border-transparent shadow-md scale-[1.02]'
+            : 'bg-white text-indigo-900 border-violet-100 hover:border-violet-300');
+        if (isSelected) btn.style.background = engine.gradient;
+
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = engine.emoji + ' ' + engine.name;
+        btn.appendChild(labelSpan);
+
+        if (engine.custom) {
+          const del = document.createElement('span');
+          del.textContent = '×';
+          del.className = 'ml-1 px-1 rounded-full ' + (isSelected ? 'bg-white/25 hover:bg-white/40' : 'text-rose-500 hover:bg-rose-50');
+          del.title = 'Eliminar buscador';
+          del.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            state.engines = state.engines.filter(e => e.id !== engine.id);
+            if (state.selectedEngineId === engine.id) state.selectedEngineId = state.engines[0].id;
+            writeStorage(STORAGE_KEYS.engines, state.engines);
+            writeStorage(STORAGE_KEYS.engine, state.selectedEngineId);
+            renderEngines();
+            updateModeUI();
+            showToast('Buscador eliminado');
+          });
+          btn.appendChild(del);
+        }
+
+        btn.addEventListener('click', () => {
+          state.selectedEngineId = engine.id;
+          writeStorage(STORAGE_KEYS.engine, state.selectedEngineId);
+          renderEngines();
+          updateModeUI();
+          omnibox.focus();
+        });
+
+        enginesContainer.appendChild(btn);
+      });
+    }
+
+    function renderShortcuts() {
+      shortcutsGrid.innerHTML = '';
+      state.shortcuts.forEach(sc => {
+        const card = document.createElement('div');
+        card.className = 'shortcut-tile relative group flex flex-col items-center gap-1.5 p-2.5 rounded-2xl bg-white border border-violet-100 shadow-sm cursor-pointer';
+
+        const icon = document.createElement('div');
+        icon.className = 'w-11 h-11 rounded-2xl flex items-center justify-center text-xl shadow-md text-white';
+        icon.style.background = sc.gradient;
+        icon.textContent = sc.emoji;
+
+        const name = document.createElement('span');
+        name.className = 'text-xs font-bold text-indigo-950 truncate w-full text-center';
+        name.textContent = sc.name;
+
+        card.appendChild(icon);
+        card.appendChild(name);
+
+        if (sc.custom) {
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = '×';
+          del.ariaLabel = 'Eliminar ' + sc.name;
+          del.className = 'absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white text-xs font-bold flex items-center justify-center shadow';
+          del.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            state.shortcuts = state.shortcuts.filter(item => item.id !== sc.id);
+            writeStorage(STORAGE_KEYS.shortcuts, state.shortcuts);
+            renderShortcuts();
+            showToast('Acceso eliminado');
+          });
+          card.appendChild(del);
+        }
+
+        card.addEventListener('click', () => {
+          openTarget({ url: sc.url, type: 'url', label: sc.name, engineName: sc.name });
+        });
+
+        shortcutsGrid.appendChild(card);
+      });
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = '';
+      clearHistoryBtn.classList.toggle('hidden', state.history.length === 0);
+
+      if (state.history.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'text-xs text-indigo-900/55 font-medium text-center py-3';
+        empty.textContent = 'Aquí aparecerán tus búsquedas y URLs recientes.';
+        historyList.appendChild(empty);
+        return;
+      }
+
+      state.history.forEach(item => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'w-full text-left flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl bg-white/90 hover:bg-white border border-violet-100 hover:border-violet-300 transition shadow-sm active:scale-[0.99]';
+
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-2.5 min-w-0';
+
+        const dot = document.createElement('span');
+        dot.className = 'w-8 h-8 rounded-xl flex items-center justify-center text-sm shrink-0 ' +
+          (item.type === 'url' ? 'bg-emerald-100 text-emerald-700' : 'bg-violet-100 text-violet-700');
+        dot.textContent = item.type === 'url' ? '🌐' : '🔎';
+
+        const txt = document.createElement('div');
+        txt.className = 'min-w-0';
+
+        const title = document.createElement('p');
+        title.className = 'text-xs sm:text-sm font-bold text-indigo-950 truncate';
+        title.textContent = item.label;
+
+        const sub = document.createElement('p');
+        sub.className = 'text-[11px] font-medium text-indigo-900/55 truncate';
+        sub.textContent = item.engineName + ' · ' + item.time;
+
+        txt.appendChild(title);
+        txt.appendChild(sub);
+        left.appendChild(dot);
+        left.appendChild(txt);
+
+        const arrow = document.createElement('span');
+        arrow.className = 'text-fuchsia-500 font-bold text-sm shrink-0';
+        arrow.textContent = '↗';
+
+        row.appendChild(left);
+        row.appendChild(arrow);
+
+        row.addEventListener('click', () => {
+          openTarget({ url: item.url, type: item.type, label: item.label, engineName: item.engineName }, false);
+        });
+
+        historyList.appendChild(row);
+      });
+    }
+
+    // Event bindings
+    omnibox.addEventListener('input', updateModeUI);
+
+    clearBtn.addEventListener('click', () => {
+      omnibox.value = '';
+      updateModeUI();
+      omnibox.focus();
+    });
+
+    pasteBtn.addEventListener('click', async () => {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error('no-clipboard');
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          omnibox.value = text.trim();
+          updateModeUI();
+          showToast('Texto pegado');
+        } else {
+          showToast('Portapapeles vacío');
+        }
+      } catch (e) {
+        omnibox.focus();
+        showToast('Mantén pulsado para pegar');
+      }
+    });
+
+    launchForm.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const val = omnibox.value.trim();
+      if (!val) {
+        omnibox.focus();
+        showToast('Escribe una URL o búsqueda');
+        return;
+      }
+      const target = buildTarget(val);
+      openTarget(target);
+    });
+
+    addEngineToggle.addEventListener('click', () => {
+      customEngineBox.classList.toggle('hidden');
+      customEngineBox.classList.toggle('flex');
+    });
+
+    cancelEngineBtn.addEventListener('click', () => {
+      customEngineBox.classList.add('hidden');
+      customEngineBox.classList.remove('flex');
+    });
+
+    saveEngineBtn.addEventListener('click', () => {
+      const name = customEngineName.value.trim();
+      const template = customEngineUrl.value.trim();
+      if (!name || !template.includes('%s')) {
+        showToast('Incluye nombre y %s en la URL');
+        return;
+      }
+      const safeTemplate = /^https?:\/\//i.test(template) ? template : 'https://' + template;
+      const newEngine = {
+        id: 'eng-' + Date.now(),
+        name,
+        emoji: '✨',
+        template: safeTemplate,
+        gradient: SHORTCUT_GRADIENTS[state.engines.length % SHORTCUT_GRADIENTS.length],
+        custom: true
+      };
+      state.engines.push(newEngine);
+      state.selectedEngineId = newEngine.id;
+      writeStorage(STORAGE_KEYS.engines, state.engines);
+      writeStorage(STORAGE_KEYS.engine, state.selectedEngineId);
+      customEngineName.value = '';
+      customEngineUrl.value = '';
+      customEngineBox.classList.add('hidden');
+      customEngineBox.classList.remove('flex');
+      renderEngines();
+      updateModeUI();
+      showToast('Buscador agregado');
+    });
+
+    addShortcutToggle.addEventListener('click', () => {
+      addShortcutBox.classList.toggle('hidden');
+      addShortcutBox.classList.toggle('flex');
+    });
+
+    cancelShortcutBtn.addEventListener('click', () => {
+      addShortcutBox.classList.add('hidden');
+      addShortcutBox.classList.remove('flex');
+    });
+
+    saveShortcutBtn.addEventListener('click', () => {
+      const name = shortcutName.value.trim();
+      const rawUrl = shortcutUrl.value.trim();
+      if (!name || !rawUrl) {
+        showToast('Completa el nombre y la URL');
+        return;
+      }
+      const newSc = {
+        id: 'sc-' + Date.now(),
+        name,
+        url: normalizeUrl(rawUrl),
+        emoji: '⭐',
+        gradient: SHORTCUT_GRADIENTS[state.shortcuts.length % SHORTCUT_GRADIENTS.length],
+        custom: true
+      };
+      state.shortcuts.push(newSc);
+      writeStorage(STORAGE_KEYS.shortcuts, state.shortcuts);
+      shortcutName.value = '';
+      shortcutUrl.value = '';
+      addShortcutBox.classList.add('hidden');
+      addShortcutBox.classList.remove('flex');
+      renderShortcuts();
+      showToast('Acceso rápido guardado');
+    });
+
+    clearHistoryBtn.addEventListener('click', () => {
+      state.history = [];
+      writeStorage(STORAGE_KEYS.history, state.history);
+      renderHistory();
+      showToast('Historial borrado');
+    });
+
+    // Init
+    updateClock();
+    setInterval(updateClock, 15000);
+    renderEngines();
+    renderShortcuts();
+    renderHistory();
+    updateModeUI();
+  </script>
+</body>
+</html>
